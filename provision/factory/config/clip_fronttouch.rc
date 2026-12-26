@@ -1,0 +1,22 @@
+# /system/etc/init/clip_fronttouch.rc -- front (customer) screen touch on/off (K55, BOTH profiles).
+# The app only sets a property; clip_fronttouch.sh finds the panel by name and does the write.
+# "start" does nothing while the script still runs; the script therefore looks again before it ends.
+service clip_fronttouch /system/bin/sh /system/etc/clip_fronttouch.sh
+    class late_start
+    user root
+    group root
+    # no capabilities: root only because it owns the sysfs attribute (0644 root)
+    capabilities
+    seclabel u:r:clip_fronttouch:s0
+    disabled
+    oneshot
+
+# At boot: apply the saved setting, and publish the panel's event node for the touch test.
+on property:sys.boot_completed=1
+    start clip_fronttouch
+
+on property:sys.boot_completed=1 && property:persist.clip.fronttouch=*
+    start clip_fronttouch
+
+on property:sys.boot_completed=1 && property:clip.fronttouch.force=*
+    start clip_fronttouch

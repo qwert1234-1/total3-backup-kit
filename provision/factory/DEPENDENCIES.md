@@ -106,6 +106,8 @@ Only with `--microg` (fetched by `setup/fetch.py --microg` into `$TOTAL3_CACHE/m
 - **clean**: GSI + compat policy + POS floor (xc-posild, both libs, rc) + posrelay + app v2 with
   default permissions + APN fix + front-display control for the app (`/sys/class/sublcm/{screen_on,brightness}`
   labelled `sysfs_sublcm_ctl`, writable only by `pos_client_app`; `clip_frontdisplay.rc` chmods them 0666).
+  + the front screen touch switch (K55: `clip_fronttouch.rc`, `clip_fronttouch.sh`, four property contexts in
+  `sepolicy/property_contexts`, the domain `clip_fronttouch` in `factory_pos_extras.cil`).
   No root, adb disabled by default (stock `user` behaviour).
 - **RenderEngine fix (both profiles, always):** the vendor `build.prop` forces
   `debug.renderengine.backend=skiagl`, under which the GSI's SurfaceFlinger crashes on screen captures.

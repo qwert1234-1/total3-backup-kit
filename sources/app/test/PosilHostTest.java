@@ -55,6 +55,7 @@ public final class PosilHostTest {
         live();
         livePicc();
         panel();
+        frontTouch();
         System.out.println("\n" + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -464,5 +465,44 @@ public final class PosilHostTest {
         check("EACCES explained as an image-side permission issue",
                 PanelFormat.explainIoError("/sys/class/sublcm/screen_on: open failed: EACCES (Permission denied)").contains("EACCES"));
         check("ENOENT explained", PanelFormat.explainIoError("open failed: ENOENT (No such file or directory)").contains("ENOENT"));
+    }
+
+    // ------------------------------------------------------------------ front screen touch switch (K55)
+
+    /** Properties plus a stand-in for the image's clip_fronttouch service. */
+    static final class FakeImage implements com.clip.postest.display.FrontTouch.Props {
+        final java.util.Map<String, String> p = new java.util.HashMap<>();
+        boolean works = true;
+        int ignore = 0;                       // requests lost before one is seen
+        public String get(String k) { return p.getOrDefault(k, ""); }
+        public void set(String k, String v) {
+            p.put(k, v);
+            if (!works || ignore-- > 0) return;
+            boolean off = "0".equals(get("persist.clip.fronttouch")) && !"1".equals(get("clip.fronttouch.force"));
+            p.put("clip.fronttouch.state", off ? "off" : "on");
+        }
+    }
+
+    static void frontTouch() throws Exception {
+        System.out.println("== front screen touch switch");
+        FakeImage im = new FakeImage();
+        com.clip.postest.display.FrontTouch.props = im;
+        com.clip.postest.display.FrontTouch.stepMs = 1;
+        check("never set: on, no node, no state", com.clip.postest.display.FrontTouch.savedOn()
+                && com.clip.postest.display.FrontTouch.node() == null && com.clip.postest.display.FrontTouch.state().isEmpty());
+        im.p.put("clip.fronttouch.event", "event7");
+        check("node comes from the image", "/dev/input/event7".equals(com.clip.postest.display.FrontTouch.node()));
+        im.p.put("clip.fronttouch.event", "../block/sda");
+        check("an odd event name is refused", com.clip.postest.display.FrontTouch.node() == null);
+        check("off", com.clip.postest.display.FrontTouch.save(false) && "off".equals(com.clip.postest.display.FrontTouch.state())
+                && !com.clip.postest.display.FrontTouch.savedOn());
+        check("test forces on, the setting stays off", com.clip.postest.display.FrontTouch.force(true)
+                && "on".equals(com.clip.postest.display.FrontTouch.state()) && !com.clip.postest.display.FrontTouch.savedOn());
+        com.clip.postest.display.FrontTouch.endLeftoverTest();
+        check("a killed test goes back to off", "off".equals(com.clip.postest.display.FrontTouch.state()));
+        im.ignore = 1;
+        check("a lost request is sent again", com.clip.postest.display.FrontTouch.save(true));
+        im.works = false;
+        check("no answer from the image is a failure", !com.clip.postest.display.FrontTouch.save(false));
     }
 }

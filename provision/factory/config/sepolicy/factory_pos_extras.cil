@@ -38,3 +38,43 @@
 (allow pos_client_app sysfs_sublcm_ctl (file (open read write getattr)))
 (allow vendor_init sysfs_sublcm_ctl (file (getattr setattr)))
 (allow init sysfs_sublcm_ctl (file (getattr setattr)))
+
+;; =============================================================================
+;; Front (customer) screen touch on/off (K55, 2026-12-25). com.clip.postest sets a property; init runs
+;; clip_fronttouch.sh in a domain of its own, which finds the panel by name and writes the kernel's
+;; "inhibited" attribute. An attribute of an input device has no stable path (inputN) to give a label of
+;; its own, so the script may write generic sysfs files; the app gets no sysfs access at all.
+;; Two property types: the app writes the request, only the script writes the result.
+;; =============================================================================
+(type clip_fronttouch_prop)
+(roletype object_r clip_fronttouch_prop)
+(typeattributeset property_type (clip_fronttouch_prop))
+(typeattributeset system_property_type (clip_fronttouch_prop))
+(type clip_fronttouch_state_prop)
+(roletype object_r clip_fronttouch_state_prop)
+(typeattributeset property_type (clip_fronttouch_state_prop))
+(typeattributeset system_property_type (clip_fronttouch_state_prop))
+
+(type clip_fronttouch)
+(roletype r clip_fronttouch)
+(typeattributeset domain (clip_fronttouch))
+(typeattributeset coredomain (clip_fronttouch))
+(allow init clip_fronttouch (process (transition siginh rlimitinh)))
+(dontaudit init clip_fronttouch (process (noatsecure)))
+(allow clip_fronttouch shell_exec (file (read getattr map execute open entrypoint)))
+(allow clip_fronttouch toolbox_exec (file (read getattr map execute open execute_no_trans)))
+(allow clip_fronttouch system_file (file (read getattr map open)))
+(allow clip_fronttouch sysfs (dir (read open search getattr)))
+(allow clip_fronttouch sysfs (lnk_file (read getattr)))
+(allow clip_fronttouch sysfs (file (read write open getattr)))
+(allow clip_fronttouch property_socket (sock_file (write)))
+(allow clip_fronttouch init (unix_stream_socket (connectto)))
+(allow clip_fronttouch clip_fronttouch_state_prop (property_service (set)))
+(allow clip_fronttouch clip_fronttouch_state_prop (file (read getattr map open)))
+(allow clip_fronttouch clip_fronttouch_prop (file (read getattr map open)))
+
+(allow pos_client_app property_socket (sock_file (write)))
+(allow pos_client_app init (unix_stream_socket (connectto)))
+(allow pos_client_app clip_fronttouch_prop (property_service (set)))
+(allow pos_client_app clip_fronttouch_prop (file (read getattr map open)))
+(allow pos_client_app clip_fronttouch_state_prop (file (read getattr map open)))

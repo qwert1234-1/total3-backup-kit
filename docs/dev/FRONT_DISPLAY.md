@@ -117,3 +117,23 @@ needs adapting to `adb root` before use (`CLAUDE.md` §2).
 - Refresh rate and maximum frames per second **[U]**. Each frame is one 130 KB SPI transfer.
 - Whether the panel keeps the last frame after `screen_on=0` then `1` **[U]**.
 - Behaviour across suspend **[U]**.
+
+## Touch (measured 2026-12-23)
+
+The customer-side touch controller is the input device `mtk-tpd-sub` (`/dev/input/event4` so far, 0666; the number may change, so read it from the property `clip.fronttouch.event`). It **declares** ABS_MT_POSITION_X/Y ranges 0..171 / 0..377 but **reports only 0..39 / 0..87** (about 4.3 times coarser, same aspect). Use 40 x 88 as the real size. Panel coordinates are portrait (172 x 378); the content is drawn landscape rotated -90, so touch y=0 is the LEFT edge in landscape (measured by touching 1..6 in order): landscape x = y/88 * 378 and landscape y = x/40 * 172. An app needs `search` on `/dev/input` and `read` on the node: lab images only (K54, `lab_debug.cil`); on other images the open fails with EACCES.
+
+### Turning the touch on and off (K55; not on a unit yet)
+
+POS Test: Tools > Front screen > "The front screen reacts to touches". Both image profiles.
+
+| Property | Written by | Values |
+|---|---|---|
+| `persist.clip.fronttouch` | `pos_client_app` | `0` = off; anything else, or not set = on. Survives reboots |
+| `clip.fronttouch.force` | `pos_client_app` | `1` = on for now, whatever the setting says (the touch test) |
+| `clip.fronttouch.state` | the image | `on`, `off`, `missing` (no such panel), `error` (the kernel refused); empty = an image without the switch |
+| `clip.fronttouch.event` | the image | the panel's event node, e.g. `event4` |
+
+`clip_fronttouch.rc` runs `clip_fronttouch.sh` at boot and on each change; it writes `/sys/class/input/inputN/inhibited`
+of the device named `mtk-tpd-sub`. While that is `1` nobody gets events from the panel, Android included. The kernel
+starts at `0` on every boot, so touches work for the first seconds until the service runs.
+Test of the script: `provision/factory/test_fronttouch.sh`. App code: `FrontTouch.java`.

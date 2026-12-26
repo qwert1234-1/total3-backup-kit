@@ -124,7 +124,8 @@ CTX=(u:r:init:s0 u:r:xc-posild:s0 u:r:posrelay:s0 u:r:pos_client_app:s0 u:r:pos_
      u:object_r:xc-posild_exec:s0 u:object_r:posrelay_exec:s0 u:object_r:posrelay_socket:s0
      u:object_r:posild_socket:s0 u:object_r:ttyS_device:s0 u:object_r:sublcm_device:s0
      u:object_r:sysfs_pos_nfc_mode:s0 u:object_r:sysfs_sp_pay_wakeup:s0 u:object_r:system_lib_file:s0
-     u:object_r:sysfs_sublcm_ctl:s0
+     u:object_r:sysfs_sublcm_ctl:s0 u:r:clip_fronttouch:s0
+     u:object_r:clip_fronttouch_prop:s0 u:object_r:clip_fronttouch_state_prop:s0
      u:object_r:mtk_hal_light_exec:s0 u:object_r:hal_gnss_default_exec:s0)
 [ "$PROFILE" = lab ] && CTX+=(u:r:su:s0 u:object_r:su_exec:s0 u:object_r:adb_keys_file:s0)
 for c in "${CTX[@]}"; do
@@ -219,6 +220,31 @@ acc allowed "$APP" u:object_r:sublcm_device:s0 chr_file open,read,write
 acc allowed "$APP" u:object_r:sysfs_sublcm_ctl:s0 file open,read,write,getattr
 acc allowed u:r:vendor_init:s0 u:object_r:sysfs_sublcm_ctl:s0 file getattr,setattr
 acc allowed u:r:init:s0 u:object_r:sysfs_sublcm_ctl:s0 file getattr,setattr
+# front screen touch on/off (K55): the app asks through a property, only clip_fronttouch writes sysfs
+FT=u:r:clip_fronttouch:s0
+acc allowed "$APP" u:object_r:property_socket:s0 sock_file write
+acc allowed "$APP" u:r:init:s0 unix_stream_socket connectto
+acc allowed "$APP" u:object_r:clip_fronttouch_prop:s0 property_service set
+acc allowed "$APP" u:object_r:clip_fronttouch_prop:s0 file read,open,getattr,map
+acc allowed "$APP" u:object_r:clip_fronttouch_state_prop:s0 file read,open,getattr,map
+acc denied  "$APP" u:object_r:clip_fronttouch_state_prop:s0 property_service set
+acc denied  "$APP" u:object_r:system_prop:s0 property_service set
+acc denied  "$APP" u:object_r:sysfs:s0 file write
+acc allowed u:r:init:s0 $FT process transition
+acc allowed $FT u:object_r:shell_exec:s0 file entrypoint,execute,read,open,map
+acc allowed $FT u:object_r:toolbox_exec:s0 file execute,execute_no_trans,read,open,map
+acc allowed $FT u:object_r:system_file:s0 file read,open
+acc allowed $FT u:object_r:sysfs:s0 dir read,open,search
+acc allowed $FT u:object_r:sysfs:s0 lnk_file read
+acc allowed $FT u:object_r:sysfs:s0 file read,write,open
+acc allowed $FT u:r:init:s0 unix_stream_socket connectto
+acc allowed $FT u:object_r:clip_fronttouch_state_prop:s0 property_service set
+acc denied  $FT u:object_r:clip_fronttouch_prop:s0 property_service set
+# reading raw touches: lab images only (K54)
+w=denied; [ "$PROFILE" = lab ] && w=allowed
+acc $w "$APP" u:object_r:input_device:s0 dir search
+acc $w "$APP" u:object_r:input_device:s0 chr_file open,read
+acc denied "$APP" u:object_r:input_device:s0 chr_file write
 acc allowed u:r:zygote:s0 "$APP" process dyntransition
 acc denied  "$APP" u:r:xc-posild:s0 unix_stream_socket connectto
 acc denied  "$APP" u:object_r:posild_socket:s0 sock_file write
