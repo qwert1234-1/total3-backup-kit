@@ -17,7 +17,7 @@ public final class Results {
     private Results() {}
 
     public enum State { UNTESTED, PASS, FAIL, SKIP }
-    public enum Kind { NONE, RUNNING, OK, FAIL }
+    public enum Kind { NONE, RUNNING, OK, FAIL, STOPPED }
 
     public interface Listener { void onResultsChanged(); }
 
@@ -78,6 +78,11 @@ public final class Results {
         fire();
     }
 
+    /** The person pressed Stop: no result, but the check is over. */
+    public static void stopped(String key) {
+        outcome(key, Kind.STOPPED, "Detenida antes de terminar.", "Stopped before it finished.");
+    }
+
     public static synchronized Kind kind(String key) {
         Kind k = KINDS.get(key);
         return k == null ? Kind.NONE : k;
@@ -93,11 +98,11 @@ public final class Results {
         return m == null ? null : m[1];
     }
 
-    public static synchronized void clearOutcome(String key) { KINDS.remove(key); MESSAGES.remove(key); }
-
     // ---- technical log of the last run
 
-    public static synchronized void saveLog(String key, String log) { if (log != null && !log.isEmpty()) LOGS.put(key, log); }
+    public static synchronized void saveLog(String key, String log) {
+        if (log == null || log.isEmpty()) LOGS.remove(key); else LOGS.put(key, log);
+    }
     public static synchronized String log(String key) { return LOGS.get(key); }
 
     // ---- listeners

@@ -48,8 +48,12 @@ public final class ToolPanel implements Results.Listener {
         scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(root);
+        // listen only while shown: a language switch rebuilds the screens, and the old ones must not stay behind
+        scroll.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { Results.add(ToolPanel.this); refresh(); }
+            @Override public void onViewDetachedFromWindow(View v) { Results.remove(ToolPanel.this); }
+        });
         refresh();
-        Results.add(this);
     }
 
     public View view() { return scroll; }
@@ -66,6 +70,9 @@ public final class ToolPanel implements Results.Listener {
             case FAIL:
                 Ui.setChip(chip, I18n.t("ÚLTIMO RESULTADO: ERROR", "LAST RESULT: ERROR"), Theme.ERR);
                 msg.setText(Results.message(key)); msg.setTextColor(Theme.TEXT); border = Theme.ERR; break;
+            case STOPPED:
+                Ui.setChip(chip, I18n.t("ÚLTIMO RESULTADO: DETENIDA", "LAST RESULT: STOPPED"), Theme.WARN);
+                msg.setText(Results.message(key)); msg.setTextColor(Theme.TEXT); break;
             default:
                 Ui.setChip(chip, I18n.t("SIN EJECUTAR", "NOT RUN"), Theme.IDLE);
                 msg.setText(hint[0]); msg.setTextColor(Theme.MUTED);

@@ -147,7 +147,7 @@ public final class GuidedTest {
     }
 
     private void started(Step s) {
-        LogView.clearRecent();
+        LogView.clearRecent(s.key);
         ran = s.key;
         runStart = System.currentTimeMillis();
         Results.outcome(s.key, Results.Kind.RUNNING, "Ejecutando...", "Running...");
@@ -185,6 +185,12 @@ public final class GuidedTest {
                 big.setTextColor(Theme.TEXT);
                 sub.setText("");
                 break;
+            case STOPPED:
+                Ui.setChip(chip, I18n.t("DETENIDA", "STOPPED"), Theme.WARN);
+                big.setText(Results.message(s.key));
+                big.setTextColor(Theme.TEXT);
+                sub.setText("");
+                break;
             default:
                 Ui.setChip(chip, I18n.t("SIN EJECUTAR", "NOT RUN"), Theme.IDLE);
                 big.setText(runnable ? I18n.t("Pulsa el botón de arriba para empezar.", "Press the button above to start.")
@@ -193,9 +199,9 @@ public final class GuidedTest {
                 sub.setText("");
         }
         status.setBackground(Theme.box(ctx, Theme.SURFACE, 16, border));
-        if (tech.getVisibility() == View.VISIBLE) tech.setText(LogView.recent(40));
+        if (tech.getVisibility() == View.VISIBLE) tech.setText(LogView.recent(s.key, 40));
 
-        boolean unlocked = !runnable || k == Results.Kind.OK || k == Results.Kind.FAIL || s.key.equals(ran) && k == Results.Kind.NONE;
+        boolean unlocked = !runnable || k == Results.Kind.OK || k == Results.Kind.FAIL || k == Results.Kind.STOPPED || s.key.equals(ran) && k == Results.Kind.NONE;
         for (int i = 0; i < 2; i++) { verdicts[i].setEnabled(unlocked); verdicts[i].setAlpha(unlocked ? 1f : 0.35f); }
         String hint;
         if (!unlocked) hint = I18n.t("Ejecuta la prueba para poder responder.", "Run the check to answer.");
@@ -225,7 +231,7 @@ public final class GuidedTest {
 
     private Button verdictButton(String label, int color, final Step s, final Results.State state) {
         Button b = Ui.small(ctx, label, v -> {
-            Results.saveLog(s.key, LogView.recent(150));
+            Results.saveLog(s.key, LogView.recent(s.key, 150));
             Results.set(s.key, state);
             index++;
             render();

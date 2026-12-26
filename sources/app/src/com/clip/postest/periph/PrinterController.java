@@ -63,7 +63,7 @@ public class PrinterController implements PosLink.EventListener {
                 Ui.button(ctx, I18n.t("Recibo de prueba", "Test receipt"), v -> run(this::printReceipt)),
                 Ui.button(ctx, I18n.t("Avanzar papel", "Feed paper"), v -> run(this::feed))));
         p.advanced(Ui.button(ctx, I18n.t("Aplicar parámetros por defecto", "Apply default parameters"), v -> run(this::applyParams)));
-        log = new LogView(ctx, TAG);
+        log = new LogView(ctx, TAG, "printer");
         p.logSection(log.view(), log::clear);
         link.addEventListener(this);
         return p.view();

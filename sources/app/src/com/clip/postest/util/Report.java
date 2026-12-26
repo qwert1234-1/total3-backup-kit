@@ -43,7 +43,8 @@ public final class Report {
         for (Step s : steps) {
             boolean failed = Results.get(s.key) == Results.State.FAIL || Results.kind(s.key) == Results.Kind.FAIL;
             String log = Results.log(s.key);
-            if (failed && log != null) sb.append("\n--- log of the last run: ").append(s.key).append(" ---\n").append(log).append('\n');
+            if (failed && log == null) log = LogView.recent(s.key, 150);      // failed, then skipped
+            if (failed) sb.append("\n--- log of the last run: ").append(s.key).append(" ---\n").append(log.isEmpty() ? "(nothing logged)" : log).append('\n');
         }
         if (bad == 0) sb.append("\n(no failed step: no logs attached)\n");
         return sb.toString();

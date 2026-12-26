@@ -255,6 +255,15 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~13:40 | Loop diagnosed. Java stacks (signal 3) show `SystemPropPoker`; the disassembled SettingsLib shows the cycle: the logger-size row broadcasts its value on every refresh, `onLogdSizeSettingUpdate` finds `logd.logpersistd.enable` != `true`, writes the option off and pokes every service, and the poke refreshes the screen. The `avc: denied { call }` lines are only services refusing the poke. Fresh start of Settings, 2 runs of 20 s each: property unset 39–40 % of a core, set live as root 0 %. | stacks, dexdump, `/proc` CPU ticks | K52 |
 | ~14:12 | Partial reflash of a build that sets the property at boot (3/3 operations verified, `verify` OK). From a clean boot, 2 runs: 0 % with Developer options open and 0 % on the home screen; no crash. | flash log, `/proc` CPU ticks | K52 proven |
 
+## 2026-12-25: POS Test pull requests #4 and #5, and the front screen touch switch
+
+| Time | Step | Evidence | Decision |
+|---|---|---|---|
+| - | #4 and #5 merged on the local branch `pos-test-touch` (K45 there renumbered K54). | – | K54 |
+| - | Problems found in #5 and fixed: the camera did not open again after Close and a tab switch (the hidden preview never got its surface back); the report of a failed camera step held other steps' logs; Stop left a check "running" with Pass/Fail disabled; a contactless card's UID went to the customer screen and the report; `event4` was fixed in the code; old screens stayed registered after a language switch; the Tools tab opened empty. | The first two reproduced on an emulator before the fix and gone after it; the Tools tab seen fixed there; the others from reading the code. | – |
+| - | Front screen touch switch written, app and image (K55). | Script: 10 checks (sh and mksh). Policy: compiled for clean and lab with the GSI's and the vendor's own policy, all access checks pass. App: 147 host tests. Android 15 emulator (kernel 6.6.30, SELinux permissive, a stand-in for init): off, on and off again follow, the setting is there after an app restart, the touch test turns touch on and then off again. With the real `inhibited` attribute: 0 events while off, also after the screen slept; events again when on. | K55 |
+| - | **Not done yet:** an image build with these changes, and any test on a unit (does the panel's driver obey `inhibited`; does the setting hold over a reboot; Stop and the UID with real cards). | – | – |
+
 ## Next
 
 - Install the "DANIELA" front logo on a lab unit (needs the user's confirmation), reboot, look at the panel; then update `docs/FRONT_LOGO.md`.

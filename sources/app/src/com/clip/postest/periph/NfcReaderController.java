@@ -58,7 +58,7 @@ public class NfcReaderController {
                         Ui.small(ctx, I18n.t("Tipo A", "Type A"), v -> start(new int[]{PiccProto.MODE_TYPE_A})),
                         Ui.small(ctx, I18n.t("Tipo B", "Type B"), v -> start(new int[]{PiccProto.MODE_TYPE_B})),
                         Ui.small(ctx, I18n.t("Todos", "All"), v -> start(PiccProto.AUTO_MODES))));
-        log = new LogView(ctx, TAG);
+        log = new LogView(ctx, TAG, "nfc");
         p.logSection(log.view(), log::clear);
         return p.view();
     }
@@ -111,7 +111,8 @@ public class NfcReaderController {
             if (det == null) {
                 log.log(stop ? "stopped" : "no card within " + DETECT_WINDOW_MS / 1000 + " s");
                 setSummary(stop ? "stopped" : "no card detected");
-                if (!stop) com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.FAIL, "No se detectó ninguna tarjeta en 30 s. Acércala al lector e inténtalo otra vez.", "No card detected in 30 s. Hold it on the reader and try again.");
+                if (stop) com.clip.postest.util.Results.stopped("nfc");
+                else com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.FAIL, "No se detectó ninguna tarjeta en 30 s. Acércala al lector e inténtalo otra vez.", "No card detected in 30 s. Hold it on the reader and try again.");
                 return;
             }
 
@@ -125,7 +126,7 @@ public class NfcReaderController {
                     + "\nATQA " + hexOrNa(ci.atqa) + "   SAK " + ci.sakText()
                     + "\nATS " + hexOrNa(ci.ats);
             setSummary(card + "\nSELECT PPSE ...");
-            com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.OK, "Tarjeta detectada (tipo " + ci.typeText() + "), UID " + PosilCodec.hex(ci.uid) + ".", "Card detected (type " + ci.typeText() + "), UID " + PosilCodec.hex(ci.uid) + ".");
+            com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.OK, "Tarjeta detectada (tipo " + ci.typeText() + ").", "Card detected (type " + ci.typeText() + ").");
 
             // SELECT PPSE (contactless directory)
             byte[] sel = Apdu.selectByName(Apdu.PPSE);

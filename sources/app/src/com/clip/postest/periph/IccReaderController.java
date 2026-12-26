@@ -60,7 +60,7 @@ public class IccReaderController {
         p.advanced(explicitParams,
                 Ui.button(ctx, I18n.t("Buscar módulos SAM (ranuras 1..", "Probe SAM slots (1..") + IccProto.SAM_PROBE_MAX
                         + I18n.t(", solo detectar)", ", detect only)"), v -> run(this::probeSams)));
-        log = new LogView(ctx, TAG);
+        log = new LogView(ctx, TAG, "chip");
         p.logSection(log.view(), log::clear);
         return p.view();
     }
@@ -104,7 +104,8 @@ public class IccReaderController {
             }
             if (!present) {
                 setSummary(stop ? "stopped" : "no card in slot 0 within " + DETECT_WINDOW_MS / 1000 + " s");
-                if (!stop) com.clip.postest.util.Results.outcome("chip", com.clip.postest.util.Results.Kind.FAIL, "No se detectó ninguna tarjeta en la ranura en 30 s. Insértala con el chip hacia arriba.", "No card detected in the slot in 30 s. Insert it chip side up.");
+                if (stop) com.clip.postest.util.Results.stopped("chip");
+                else com.clip.postest.util.Results.outcome("chip", com.clip.postest.util.Results.Kind.FAIL, "No se detectó ninguna tarjeta en la ranura en 30 s. Insértala con el chip hacia arriba.", "No card detected in the slot in 30 s. Insert it chip side up.");
                 return;
             }
 

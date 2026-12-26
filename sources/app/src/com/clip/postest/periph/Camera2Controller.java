@@ -63,6 +63,7 @@ public class Camera2Controller {
     private CameraCaptureSession session;
     private ImageReader jpegReader;
     private Size previewSize = new Size(1280, 720);
+    private View cover;                                  // black, over the preview while the camera is closed
     private boolean surfaceReady;
 
     public Camera2Controller(Activity a) { this.act = a; }
@@ -105,6 +106,10 @@ public class Camera2Controller {
         android.widget.FrameLayout previewBox = new android.widget.FrameLayout(ctx);
         previewBox.setBackground(com.clip.postest.util.Theme.box(ctx, 0xFF000000, 14, 0));
         previewBox.addView(texture, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        cover = new View(ctx);
+        cover.setBackground(com.clip.postest.util.Theme.box(ctx, 0xFF000000, 14, 0));
+        previewBox.addView(cover, new android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         p.root.addView(previewBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 com.clip.postest.util.Theme.dp(ctx, 340)));
@@ -287,13 +292,17 @@ public class Camera2Controller {
         showPreview(false);
     }
 
-    /** The TextureView keeps its last frame after the camera closes: hide it so the black box behind shows. */
+    /**
+     * The TextureView keeps its last frame after the camera closes: cover it. Never hide the TextureView itself:
+     * a hidden one gets no new surface after a tab switch, and the camera could not be opened again.
+     */
     private void showPreview(boolean on) {
-        Bg.post(() -> { if (texture != null) texture.setVisibility(on ? View.VISIBLE : View.INVISIBLE); });
+        Bg.post(() -> { if (cover != null) cover.setVisibility(on ? View.INVISIBLE : View.VISIBLE); });
     }
 
     private void log(String s) {
         Log.i(TAG, s);
+        com.clip.postest.util.LogView.remember("camera", s);
         Bg.post(() -> { if (status != null) status.setText(s + "\n" + status.getText()); });
     }
 

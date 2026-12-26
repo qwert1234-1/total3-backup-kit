@@ -272,16 +272,10 @@ public class MainActivity extends Activity {
         row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
     }
 
-    /** Language switch: rebuild the bilingual panels and labels, stay on Home. */
-    private void rebuildTexts() {
-        home.destroy();
-        buildMainPanels();
-        for (Map.Entry<String, TextView> e : navButtons.entrySet()) e.getValue().setText(navLabel(e.getKey()));
-        open("home");
-    }
-
     /** Opens home / guided / tools, or one of the six tools (which opens the tools screen on that panel). */
     private void open(String key) {
+        if (key.equals("tools")) key = currentTool;
+        if (key.equals("fronttouch")) key = "display";       // the touch test lives on the display tool
         String main = key;
         boolean tool = false;
         for (String k : TOOL_KEYS) if (k.equals(key)) { tool = true; main = "tools"; }

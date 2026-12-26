@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import com.clip.postest.display.FrontTouch;
 import com.clip.postest.display.PanelFormat;
 import com.clip.postest.util.Bg;
 import com.clip.postest.util.LogView;
@@ -61,6 +62,13 @@ public class FrontDisplayController {
 
         p.root.addView(Ui.primary(ctx, I18n.t("Mostrar barras de color", "Show colour bars"), v -> showRgbTest()));
         p.root.addView(Ui.button(ctx, I18n.t("Probar táctil de esta pantalla (30 s)", "Test this screen's touch (30 s)"), v -> runTouchTest()));
+        p.section(I18n.t("TÁCTIL DEL CLIENTE", "CUSTOMER TOUCH"));
+        touchSwitch = Ui.check(ctx, I18n.t("La pantalla frontal responde a los toques", "The front screen reacts to touches"), true);
+        p.root.addView(touchSwitch);
+        touchNote = new TextView(ctx);
+        touchNote.setTextSize(12f);
+        touchNote.setTextColor(com.clip.postest.util.Theme.MUTED);
+        p.root.addView(touchNote);
         p.section(I18n.t("COLOR SÓLIDO", "SOLID COLOUR"));
         p.root.addView(Ui.weighted(ctx,
                 Ui.small(ctx, I18n.t("Rojo", "Red"), v -> showSolid(Color.RED, "red")),
@@ -90,9 +98,14 @@ public class FrontDisplayController {
                         Ui.button(ctx, I18n.t("Apagar pantalla", "Power off"), v -> setScreenOn(false))),
                 Ui.button(ctx, I18n.t("Leer estado", "Read status"), v -> Bg.run(this::readStatus)));
 
-        log = new LogView(ctx, TAG);
+        log = new LogView(ctx, TAG, "display");
         p.logSection(log.view(), log::clear);
         com.clip.postest.util.Help.setSink(this::showHelp);
+        showTouchState();
+        new Thread(() -> {
+            try { FrontTouch.endLeftoverTest(); } catch (Exception e) { log.log(null, "customer screen touch: " + e.getMessage()); }
+            showTouchState();
+        }, "front-touch").start();
         Bg.run(this::readStatus);          // initialise the slider from the node if readable
         return p.view();
     }
@@ -130,7 +143,9 @@ public class FrontDisplayController {
 
     // ------------------------------------------------------------------ touch test
 
-    private static final String TOUCH_NODE = "/dev/input/event4";   // "mtk-tpd-sub", panel coordinates 172 x 378
+    private volatile boolean testing;          // the touch test is running
+    private android.widget.CheckBox touchSwitch;
+    private TextView touchNote;
     private static final int TOUCH_X_N = 40, TOUCH_Y_N = 88;
     private static final int T_COLS = 3, T_ROWS = 2, T_WINDOW_MS = 30000;
 
@@ -160,19 +175,34 @@ public class FrontDisplayController {
         java.io.FileDescriptor fd = null;
         boolean ok = false;
         int count = 0;
+        final String node = FrontTouch.node();
+        boolean forced = false;
+        testing = true;
         try {
+            if (node == null) {
+                log.log("fronttouch", "touch: the image names no front touch panel (state '" + FrontTouch.state() + "')");
+                if (FrontTouch.state().isEmpty()) touchResult(false, "Esta imagen es anterior a la prueba del táctil frontal. Elige Omitir.",
+                        "This image is older than the front touch test. Choose Skip.");
+                else touchResult(false, "El sistema no encontró el táctil de la pantalla frontal.", "The system did not find the front screen's touch panel.");
+                return;
+            }
             try {
-                fd = android.system.Os.open(TOUCH_NODE, android.system.OsConstants.O_RDONLY | android.system.OsConstants.O_NONBLOCK, 0);
+                fd = android.system.Os.open(node, android.system.OsConstants.O_RDONLY | android.system.OsConstants.O_NONBLOCK, 0);
             } catch (Throwable t) {
-                log.log("touch: cannot open " + TOUCH_NODE + ": " + t);
-                com.clip.postest.util.Results.outcome("fronttouch", com.clip.postest.util.Results.Kind.FAIL,
+                log.log("fronttouch", "touch: cannot open " + node + ": " + t);
+                touchResult(false,
                         "Esta imagen no deja a la app leer el táctil de la pantalla frontal (falta un permiso del sistema). Elige Omitir.", "This image does not let the app read the front screen's touch (a system permission is missing). Choose Skip.");
                 return;
+            }
+            if (!FrontTouch.savedOn()) {       // off by choice: on for the test only
+                forced = true;
+                boolean on = FrontTouch.force(true);
+                log.log("fronttouch", "touch is set to off; on for this test: " + (on ? "ok" : "FAILED, state '" + FrontTouch.state() + "'"));
             }
             boolean[] hit = new boolean[T_COLS * T_ROWS];
             int next = 0, lastWrong = -1, wrong = 0;
             drawTouchGrid(hit, next);
-            log.log("touch: reading " + TOUCH_NODE + " for " + T_WINDOW_MS / 1000 + " s; touch the squares in order 1..6");
+            log.log("fronttouch", "touch: reading " + node + " for " + T_WINDOW_MS / 1000 + " s; touch the squares in order 1..6");
             final int sz = android.os.Process.is64Bit() ? 24 : 16, off = sz - 8;
             byte[] ev = new byte[sz];
             int x = -1, y = -1;
@@ -202,28 +232,74 @@ public class FrontDisplayController {
                         count++;
                         next++;
                         lastWrong = -1;
-                        log.log("touch: x=" + x + " y=" + y + " -> square " + (cell + 1) + " (" + count + "/" + hit.length + ")");
+                        log.log("fronttouch", "touch: x=" + x + " y=" + y + " -> square " + (cell + 1) + " (" + count + "/" + hit.length + ")");
                         drawTouchGrid(hit, next);
                     } else if (!hit[cell] && cell != lastWrong) {
                         lastWrong = cell;
                         wrong++;
-                        log.log("touch: x=" + x + " y=" + y + " -> square " + (cell + 1) + " but square " + (next + 1) + " was expected");
+                        log.log("fronttouch", "touch: x=" + x + " y=" + y + " -> square " + (cell + 1) + " but square " + (next + 1) + " was expected");
                     }
                 }
             }
             ok = count == T_COLS * T_ROWS;
-            log.log("touch: " + count + "/" + (T_COLS * T_ROWS) + " squares touched in order, " + wrong + " out of order");
+            log.log("fronttouch", "touch: " + count + "/" + (T_COLS * T_ROWS) + " squares touched in order, " + wrong + " out of order");
         } catch (Throwable t) {
-            log.log("touch ERR " + t);
+            log.log("fronttouch", "touch ERR " + t);
         } finally {
             if (fd != null) try { android.system.Os.close(fd); } catch (Throwable ignore) {}
+            if (forced) try {
+                log.log("fronttouch", "touch back to off: " + (FrontTouch.force(false) ? "ok" : "FAILED, state '" + FrontTouch.state() + "'"));
+            } catch (Exception e) { log.log("fronttouch", "touch back to off FAILED: " + e.getMessage()); }
+            testing = false;
+            showTouchState();
             com.clip.postest.util.Help.setHold(false);
         }
         final int n = count;
-        if (ok) com.clip.postest.util.Results.outcome("fronttouch", com.clip.postest.util.Results.Kind.OK,
+        if (ok) touchResult(true,
                 "Los seis cuadros respondieron en orden.", "All six squares responded, in order.");
-        else com.clip.postest.util.Results.outcome("fronttouch", com.clip.postest.util.Results.Kind.FAIL,
+        else touchResult(false,
                 "Solo " + n + " de 6 cuadros respondieron en orden en 30 s.", "Only " + n + " of 6 squares responded in order in 30 s.");
+    }
+
+    private static void touchResult(boolean ok, String es, String en) {
+        com.clip.postest.util.Results.outcome("fronttouch",
+                ok ? com.clip.postest.util.Results.Kind.OK : com.clip.postest.util.Results.Kind.FAIL, es, en);
+    }
+
+    // ------------------------------------------------------------------ touch on / off (K55)
+
+    /** The person moved the switch. Not on the drawing thread: a running touch test holds that one for 30 s. */
+    private void setTouch(final boolean on) {
+        if (testing) { showTouchState(); return; }
+        touchSwitch.setEnabled(false);
+        new Thread(() -> {
+            try {
+                boolean ok = FrontTouch.save(on);
+                log.log(null, "customer screen touch " + (on ? "on" : "off") + ": " + (ok ? "ok" : "FAILED, state '" + FrontTouch.state() + "'"));
+            } catch (Exception e) { log.log(null, "customer screen touch FAILED: " + e.getMessage()); }
+            showTouchState();
+        }, "front-touch").start();
+    }
+
+    /** Shows what the image reports, not what was asked for. */
+    private void showTouchState() {
+        final String st = FrontTouch.state();
+        final boolean works = st.equals("on") || st.equals("off"), saved = FrontTouch.savedOn();
+        final String note;
+        if (testing) note = I18n.t("Encendido mientras dura la prueba.", "On while the test runs.");
+        else if (st.equals("on") != saved && works) note = I18n.t("El sistema no aplicó el cambio.", "The system did not apply the change.");
+        else if (st.equals("on")) note = I18n.t("Encendido: la pantalla responde a los toques.", "On: the screen reacts to touches.");
+        else if (st.equals("off")) note = I18n.t("Apagado: se ignoran los toques, también después de reiniciar.", "Off: touches are ignored, also after a restart.");
+        else if (st.equals("missing")) note = I18n.t("El sistema no encontró este táctil.", "The system did not find this touch panel.");
+        else if (st.equals("error")) note = I18n.t("El sistema no pudo cambiarlo.", "The system could not change it.");
+        else note = I18n.t("Esta imagen no permite cambiarlo.", "This image cannot change it.");
+        Bg.post(() -> {
+            touchSwitch.setOnCheckedChangeListener(null);
+            touchSwitch.setChecked(works ? st.equals("on") : saved);
+            touchSwitch.setEnabled(!testing && (works || st.equals("error")));
+            touchSwitch.setOnCheckedChangeListener((b, on) -> setTouch(on));
+            touchNote.setText(note);
+        });
     }
 
     /** Guided test entry: the RGB colour bars. */
@@ -291,16 +367,16 @@ public class FrontDisplayController {
      * A frame written to a panel that is off (or at brightness 0) is invisible, so every draw first makes sure
      * the panel is powered and lit. Already on: nothing is written. Runs on the worker thread.
      */
-    private void wake() {
+    private void wake(String key) {
         String on = readNode(SCREEN_ON);
         if (!"'1'".equals(on)) {
             try (OutputStream o = new FileOutputStream(SCREEN_ON)) {
                 o.write(PanelFormat.screenOnValue(true).getBytes(StandardCharsets.US_ASCII));
                 o.flush();
-                log.log("panel was off (screen_on " + on + ") -> powered on");
+                log.log(key, "panel was off (screen_on " + on + ") -> powered on");
                 try { Thread.sleep(250); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             } catch (Throwable t) {
-                log.log("panel power on FAILED: " + PanelFormat.explainIoError(t.getMessage()) + "  [" + t + "]");
+                log.log(key, "panel power on FAILED: " + PanelFormat.explainIoError(t.getMessage()) + "  [" + t + "]");
             }
         }
         String br = readNode(BRIGHTNESS);
@@ -309,10 +385,10 @@ public class FrontDisplayController {
             try (OutputStream o = new FileOutputStream(BRIGHTNESS)) {
                 o.write(PanelFormat.brightnessValue(60).getBytes(StandardCharsets.US_ASCII));
                 o.flush();
-                log.log("backlight was 0 -> set to 60");
+                log.log(key, "backlight was 0 -> set to 60");
                 Bg.post(() -> { if (bright != null) bright.setProgress(60); });
             } catch (Throwable t) {
-                log.log("backlight set FAILED: " + PanelFormat.explainIoError(t.getMessage()));
+                log.log(key, "backlight set FAILED: " + PanelFormat.explainIoError(t.getMessage()));
             }
         }
     }
@@ -321,8 +397,9 @@ public class FrontDisplayController {
     private void writePanel(Bitmap panel, String label) { writePanel(panel, label, false); }
 
     private void writePanel(Bitmap panel, String label, boolean quiet) {
+        final String key = quiet ? null : "display";    // help texts and the touch grid are in no report
         try {
-            wake();
+            wake(key);
             int[] px = new int[PW * PH];
             panel.getPixels(px, 0, PW, 0, 0, PW, PH);
             panel.recycle();
@@ -331,10 +408,10 @@ public class FrontDisplayController {
                 o.write(buf);   // single write() - a split write paints garbage
                 o.flush();
             }
-            log.log(label + " -> ok (" + buf.length + " bytes)");
+            log.log(key, label + " -> ok (" + buf.length + " bytes)");
             if (!quiet) com.clip.postest.util.Results.outcome("display", com.clip.postest.util.Results.Kind.OK, "Imagen enviada a la pantalla frontal. Comprueba que la ves.", "Image sent to the front screen. Check that you can see it.");
         } catch (Throwable t) {
-            log.log(label + " FAILED: " + PanelFormat.explainIoError(t.getMessage()) + "  [" + t + "]");
+            log.log(key, label + " FAILED: " + PanelFormat.explainIoError(t.getMessage()) + "  [" + t + "]");
             if (!quiet) com.clip.postest.util.Results.outcome("display", com.clip.postest.util.Results.Kind.FAIL, "No se pudo escribir en la pantalla frontal.", "Could not write to the front screen.");
         }
     }

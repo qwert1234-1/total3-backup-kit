@@ -57,7 +57,7 @@ public class MsrReaderController implements PosLink.EventListener {
         p.detail(summary);
         p.mainRow(Ui.primary(ctx, I18n.t("Deslizar tarjeta", "Swipe card"), v -> start()),
                 Ui.button(ctx, I18n.t("Detener", "Stop"), v -> { stop = true; log.log("stop requested"); }));
-        log = new LogView(ctx, TAG);
+        log = new LogView(ctx, TAG, "swipe");
         p.logSection(log.view(), log::clear);
         link.addEventListener(this);
         return p.view();
@@ -123,7 +123,8 @@ public class MsrReaderController implements PosLink.EventListener {
             }
             if (data == null) {
                 setSummary(stop ? "stopped" : "no swipe within " + SWIPE_WINDOW_MS / 1000 + " s");
-                if (!stop) com.clip.postest.util.Results.outcome("swipe", com.clip.postest.util.Results.Kind.FAIL, "No se recibió ningún deslizamiento en 30 s. Desliza la tarjeta de un solo movimiento.", "No swipe received in 30 s. Swipe the card in one smooth motion.");
+                if (stop) com.clip.postest.util.Results.stopped("swipe");
+                else com.clip.postest.util.Results.outcome("swipe", com.clip.postest.util.Results.Kind.FAIL, "No se recibió ningún deslizamiento en 30 s. Desliza la tarjeta de un solo movimiento.", "No swipe received in 30 s. Swipe the card in one smooth motion.");
                 return;
             }
             MsrProto.Summary s = MsrProto.summarize(data, true);   // zeroes `data`

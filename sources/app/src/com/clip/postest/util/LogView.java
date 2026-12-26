@@ -14,33 +14,46 @@ public final class LogView {
     private final String tag;
     private final TextView view;
 
-    public LogView(Context c, String tag) {
+    private final String key;
+
+    /** @param key the check (Results key) these lines belong to */
+    public LogView(Context c, String tag, String key) {
         this.tag = tag;
+        this.key = key;
         this.view = Ui.status(c);
     }
 
-    private static final java.util.ArrayDeque<String> RECENT = new java.util.ArrayDeque<>();
+    private static final java.util.Map<String, java.util.ArrayDeque<String>> RECENT = new java.util.HashMap<>();
 
-    /** Last lines logged by any panel (same log-safe text as the logs), for the guided test's live result. */
-    public static synchronized String recent(int n) {
+    /** Last lines logged for one check (its Results key), newest first: the guided test's detail and report. */
+    public static synchronized String recent(String key, int n) {
+        java.util.ArrayDeque<String> q = RECENT.get(key);
+        if (q == null) return "";
         StringBuilder sb = new StringBuilder();
-        java.util.Iterator<String> it = RECENT.descendingIterator();
+        java.util.Iterator<String> it = q.descendingIterator();
         for (int i = 0; i < n && it.hasNext(); i++) sb.append(sb.length() == 0 ? "" : "\n").append(it.next());
         return sb.toString();
     }
 
-    public static synchronized void clearRecent() { RECENT.clear(); }
+    public static synchronized void clearRecent(String key) { RECENT.remove(key); }
 
-    private static synchronized void remember(String s) {
-        RECENT.addLast(s.length() > 400 ? s.substring(0, 400) + "..." : s);
-        while (RECENT.size() > 300) RECENT.removeFirst();
+    /** Keeps a line for the report. A contactless card's UID identifies the card, so it stays out. */
+    public static synchronized void remember(String key, String s) {
+        s = s.replaceAll("UID[ =]+[0-9A-Fa-f]{4,}", "UID=(hidden)");
+        java.util.ArrayDeque<String> q = RECENT.get(key);
+        if (q == null) RECENT.put(key, q = new java.util.ArrayDeque<>());
+        q.addLast(s.length() > 400 ? s.substring(0, 400) + "..." : s);
+        while (q.size() > 300) q.removeFirst();
     }
 
     public TextView view() { return view; }
 
-    public void log(String s) {
+    public void log(String s) { log(key, s); }
+
+    /** For a line of another check, or of none (null: not in any report). */
+    public void log(String key, String s) {
         Log.i(tag, s);
-        remember(s);
+        if (key != null) remember(key, s);
         final String line = s;
         Bg.post(() -> {
             CharSequence old = view.getText();
