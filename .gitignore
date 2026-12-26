@@ -19,6 +19,7 @@ unit.json
 sources/posrelay/out/
 sources/posrelay/test/out/
 sources/app/out/
+sources/button/out/
 provision/out/
 *.apk
 *.keystore

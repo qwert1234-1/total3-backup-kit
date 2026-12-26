@@ -216,6 +216,14 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 |---|---|---|
 | - | `provision.sh logo --logo PNG\|stock [--logo-bg C]` added (K48): only `logo_a`/`logo_b`, no image build. Checked that `identify` data gives the unlocked seccfg hash for the three units on the lab box (read-only). | All flasher tests pass on the simulated device (35 unit, 26 end to end). The first unit's real `logo_a`/`logo_b` repack and pass the check offline. **Not run on a unit yet.** |
 
+## 2026-12-24: the physical side button
+
+| Time | Step | Result |
+|---|---|---|
+| ~20:16 UTC | The button that "does nothing" identified on `k1352-dcebcbf474c1fc3d` (read-only over adb, the user pressing it). | It is the PMIC's HOMEKEY line (`mtk-pmic-keys`, `/dev/input/event0`): the kernel logs `(pressed) key =87` = `KEY_F11`, which `Generic.kl` maps to Android's `F11`; nothing handles it. Press and release have interrupts of their own (25 and 25), so long presses can be told apart. A first listener saw nothing: the USB link dropped seconds after it started (next row). |
+| 20:11-20:16 UTC | **The unit's USB link to the lab box drops repeatedly** while it is running and handled (adb: 20:11:17, 20:11:56, 20:12:14, 20:14:14, 20:16:23; kernel: `device not accepting address, error -71`). | After the last drop it is on USB again (`0e8d:201c`) but adb does not list it. To do: replug, then another cable or port. No BROM session until the link is stable. |
+| - | App `sources/button/` ("Side button", K53) written; `docs/SIDE_BUTTON.md`. Built again on 2026-12-25 on the Mac (build-tools 36.0.0, android-34, a throwaway key). | Builds; 12 host checks of the press timing OK. **Not tried on a unit yet.** |
+
 ## 2026-12-25: Settings crashes on a lab unit, and the rounded corners
 
 | Time | Step | Evidence | Decision |
