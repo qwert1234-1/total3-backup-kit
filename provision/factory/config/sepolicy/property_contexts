@@ -1,0 +1,5 @@
+# Appended to /system/etc/selinux/plat_property_contexts by provision/factory/build_artifacts.sh (both profiles, K55).
+persist.clip.fronttouch  u:object_r:clip_fronttouch_prop:s0 exact string
+clip.fronttouch.force    u:object_r:clip_fronttouch_prop:s0 exact string
+clip.fronttouch.state    u:object_r:clip_fronttouch_state_prop:s0 exact string
+clip.fronttouch.event    u:object_r:clip_fronttouch_state_prop:s0 exact string

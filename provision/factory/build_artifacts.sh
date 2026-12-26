@@ -212,7 +212,7 @@ expect app_apk "$APP" 09a407e0b1246fa7e6908b8f20695e6369426f5a5335f698d432a04124
 for f in "$OEM_POS_DIR/bin/xc-posild" "$OEM_POS_DIR/lib/lib-xc-libposil.so" "$OEM_POS_DIR/lib/lib-xc-posil.so" \
          "$SEPOL/compat_file_contexts" "$SEPOL/compat_service_contexts" "$SEPOL/mtk_gsi_compat.cil"; do
   [ -f "$f" ] || die "missing input $f"; rec "$(basename "$f")" "$f"; done
-for f in sepolicy/seapp_contexts xc-posild.rc clip_frontdisplay.rc default-permissions-com.clip.postest.xml clip_renderengine.rc overlay-config-navbar.xml clip_ui_workarounds.rc clip_ui_workarounds.sh sepolicy/factory_pos_extras.cil lab_adb.rc sepolicy/lab_debug.cil; do
+for f in sepolicy/seapp_contexts xc-posild.rc clip_frontdisplay.rc clip_fronttouch.rc clip_fronttouch.sh sepolicy/property_contexts default-permissions-com.clip.postest.xml clip_renderengine.rc overlay-config-navbar.xml clip_ui_workarounds.rc clip_ui_workarounds.sh sepolicy/factory_pos_extras.cil lab_adb.rc sepolicy/lab_debug.cil; do
   rec "factory/config/$f" "$HERE/config/$f"; done
 rec build_gsi_system.sh "$HERE/lib/build_gsi_system.sh"
 [ -z "$LOGO" ] || [ "$LOGO" = stock ] || rec logo_png "$LOGO"
@@ -380,6 +380,7 @@ fi
 xmllint --noout "$S/default-permissions-com.clip.postest.xml"
 cp "$HERE/config/clip_renderengine.rc" "$S/clip_renderengine.rc"
 cp "$HERE/config/clip_frontdisplay.rc" "$S/clip_frontdisplay.rc"
+cp "$HERE/config/clip_fronttouch.rc" "$HERE/config/clip_fronttouch.sh" "$S/"   # front screen touch on/off (K55)
 debugfs -R 'cat /system/product/etc/build.prop' "$GSI" >/dev/null 2>&1 || die "GSI lacks /system/product/etc/build.prop"
 if [ "$UIWA" = 1 ]; then
   cp "$HERE/config/overlay-config-navbar.xml" "$S/overlay-config.xml"; xmllint --noout "$S/overlay-config.xml"
@@ -399,6 +400,7 @@ BUILD_ARGS=(--src "$GSI" --out "$OUT/system" --name system --no-default
   --append-file "$POSRELAY/sepolicy/file_contexts:/system/etc/selinux/plat_file_contexts"
   --append-file "$SEPOL/compat_service_contexts:/system/etc/selinux/plat_service_contexts"
   --append-file "$S/seapp_contexts:/system/etc/selinux/plat_seapp_contexts"
+  --append-file "$HERE/config/sepolicy/property_contexts:/system/etc/selinux/plat_property_contexts"
   --replace-file "$S/plat_mac_permissions.xml:/system/etc/selinux/plat_mac_permissions.xml"
   --extra-file "$OEM_POS_DIR/bin/xc-posild:/system/bin/xc-posild:0755:0:2000:u:object_r:xc-posild_exec:s0"
   --extra-file "$OEM_POS_DIR/lib/lib-xc-libposil.so:/system/lib/lib-xc-libposil.so:0644:0:0:u:object_r:system_lib_file:s0"
@@ -414,7 +416,9 @@ BUILD_ARGS=(--src "$GSI" --out "$OUT/system" --name system --no-default
   "${APN_ARGS[@]}"
   --set-prop "/system/product/etc/build.prop:debug.renderengine.backend=skiaglthreaded"
   --extra-file "$S/clip_renderengine.rc:/system/etc/init/clip_renderengine.rc:0644:0:0:u:object_r:system_file:s0"
-  --extra-file "$S/clip_frontdisplay.rc:/system/etc/init/clip_frontdisplay.rc:0644:0:0:u:object_r:system_file:s0")
+  --extra-file "$S/clip_frontdisplay.rc:/system/etc/init/clip_frontdisplay.rc:0644:0:0:u:object_r:system_file:s0"
+  --extra-file "$S/clip_fronttouch.rc:/system/etc/init/clip_fronttouch.rc:0644:0:0:u:object_r:system_file:s0"
+  --extra-file "$S/clip_fronttouch.sh:/system/etc/clip_fronttouch.sh:0644:0:0:u:object_r:system_file:s0")
 BUILD_ARGS+=("${FIX_ARGS[@]}")   # IMS feature (K49), --corner-padding (K50)
 if [ "$UIWA" = 1 ]; then   # ---- UI WORKAROUNDS (superseded stopgaps; only with --ui-workarounds)
   BUILD_ARGS+=(
@@ -514,6 +518,11 @@ chk_file() {  # path mode uid gid label
   chk_file /system/etc/selinux/plat_seapp_contexts 0644 0 0 u:object_r:seapp_contexts_file:s0
   chk_file /system/etc/init/clip_renderengine.rc 0644 0 0 u:object_r:system_file:s0
   chk_file /system/etc/init/clip_frontdisplay.rc 0644 0 0 u:object_r:system_file:s0
+  chk_file /system/etc/init/clip_fronttouch.rc 0644 0 0 u:object_r:system_file:s0
+  chk_file /system/etc/clip_fronttouch.sh 0644 0 0 u:object_r:system_file:s0
+  debugfs -R 'cat /system/etc/selinux/plat_property_contexts' "$SYSIMG" 2>/dev/null >"$WORK/img_props"
+  [ "$(grep -c '^\(persist\.\)\{0,1\}clip\.fronttouch.* u:object_r:clip_fronttouch_' "$WORK/img_props")" = 4 ] || die "the clip.fronttouch properties are not in the image's property contexts"
+  echo "  ok front screen touch switch: 4 property contexts"
   debugfs -R 'cat /system/product/etc/build.prop' "$SYSIMG" 2>/dev/null | grep -qx 'debug.renderengine.backend=skiaglthreaded' \
     && echo "  ok /system/product/etc/build.prop debug.renderengine.backend=skiaglthreaded (overrides vendor skiagl)" \
     || die "product build.prop lacks debug.renderengine.backend=skiaglthreaded"
