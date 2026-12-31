@@ -1,0 +1,22 @@
+# /system/etc/init/clip_button.rc -- the side button's service is on by default (BOTH profiles, K54)
+# Installed by provision/factory/build_artifacts.sh (0644 root:root u:object_r:system_file:s0), together with
+# /system/etc/clip_button.sh and /system/app/ClipButton/ClipButton.apk (com.clip.button, docs/SIDE_BUTTON.md).
+#
+# Why: an accessibility service does nothing until it is in the secure setting enabled_accessibility_services,
+# and the GSI has no build-time default for that setting.
+#
+# How: the same mechanism as clip_ui_workarounds.rc: a oneshot service in the shell domain as uid shell (the
+# identity of `adb shell settings put`; Shell holds WRITE_SECURE_SETTINGS). No policy change is needed;
+# verify_policy.sh checks the init->shell transition and the shell's access to the settings service on every
+# build. The script acts ONCE per userdata (it leaves a marker in the secure settings), so a user who turns the
+# service off in the Accessibility settings is not overruled at the next boot.
+
+service clip_button /system/bin/sh /system/etc/clip_button.sh
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    start clip_button

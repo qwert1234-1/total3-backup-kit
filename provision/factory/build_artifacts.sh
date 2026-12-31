@@ -6,7 +6,7 @@
 #   build_artifacts.sh --unit-backup DIR --profile clean|lab --out DIR   (--backup DIR is an alias;
 #                      --unit-dir DIR is accepted for the flasher, see provision/flash/FACTORY_INTERFACE.md)
 #                      --carrier CARRIER.JSON [--lab-adbkey PUBKEYFILE]... [--slot a|b]
-#                      [--gsi-img FILE | --gsi-zip FILE] [--posrelay-dir DIR] [--app APK]
+#                      [--gsi-img FILE | --gsi-zip FILE] [--posrelay-dir DIR] [--app APK] [--button APK]
 #                      [--init-boot FILE] [--allow-cross-build-init-boot] [--keep-work]
 #                      [--logo PNG|stock [--logo-bg #RRGGBB]] [--microg]
 #
@@ -40,6 +40,9 @@
 #                  sepolicy/file_contexts, sepolicy/seapp_contexts
 #   --app          app APK preinstalled as /system/app/PosTest/PosTest.apk (default sources/app/out/app.apk,
 #                  built and signed by setup with this machine's own key)
+#   --button       Side button app (com.clip.button, docs/SIDE_BUTTON.md) preinstalled as
+#                  /system/app/ClipButton/ClipButton.apk (default sources/button/out/button.apk, built and
+#                  signed by setup with this machine's own key). Both profiles, always (K54).
 #   The OEM POS daemon and its libraries come from the unit's own stock system image (extract_unit_parts.sh).
 #   --logo         LK power-on logo (docs/STATUS.md §3.27): PNG = logo_a.img + logo_b.img, each the unit's own
 #                  logo_<s> with the boot-logo entries (0 and its copy 38) replaced by the PNG (at most
@@ -55,7 +58,9 @@
 #                  that only microG's own signed apps may show Google's signature (docs/MICROG.md). OFF by
 #                  default; needs 'python3 setup/fetch.py --microg'. Adds ~140 MB to system.
 # Always installed (both profiles): the RenderEngine fix, debug.renderengine.backend=skiaglthreaded in
-#   /system/product/etc/build.prop (overrides the vendor's skiagl) + /system/etc/init/clip_renderengine.rc
+#   /system/product/etc/build.prop (overrides the vendor's skiagl) + /system/etc/init/clip_renderengine.rc;
+#   the Side button app + /system/etc/init/clip_button.rc + /system/etc/clip_button.sh, which turn its
+#   accessibility service on once, at the first boot on fresh data (K54)
 #
 # Outputs: DIR/artifacts/ (flashable files + artifacts.manifest + artifacts.json + SHA256SUMS; the
 #          flashable files, SHA256SUMS, artifacts.json and artifacts.manifest are also hard-linked
@@ -70,7 +75,7 @@ REPO=$(cd "$HERE/../.." && pwd)                       # the repo root (provision
 CACHE=${TOTAL3_CACHE:-$HOME/.cache/total3}            # downloads and built tools (setup/fetch.py)
 PY="python3 -I $HERE/lib/factory.py"
 BK=""; PROFILE=""; OUT=""; SLOT=auto; GSI_IMG=""; GSI_ZIP=""; KEEP=0
-POSRELAY=${TOTAL3_POSRELAY:-$REPO/sources/posrelay}; APP=${TOTAL3_APP:-$REPO/sources/app/out/app.apk}; IB_ARGS=(); ADBKEYS=(); UIWA=0; UNIT_DIR=""; MICROG=0
+POSRELAY=${TOTAL3_POSRELAY:-$REPO/sources/posrelay}; APP=${TOTAL3_APP:-$REPO/sources/app/out/app.apk}; BUTTON=${TOTAL3_BUTTON:-$REPO/sources/button/out/button.apk}; IB_ARGS=(); ADBKEYS=(); UIWA=0; UNIT_DIR=""; MICROG=0
 LOGO=""; LOGO_BG=auto; CARRIER=""; POS_APPS=(); CORNER_PAD=""
 DEFAULT_GSI=${TOTAL3_GSI_IMG:-$CACHE/gsi/system.img}   # the official AOSP 15 GSI, fetched by setup
 KNOWN_GSI_SHA=27321f9655530f014c884a690f49a53e6f3beeda71f4f27cbc141b17a8e86954
@@ -84,7 +89,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --unit-backup|--backup) BK=${2:?}; shift 2;; --unit-dir) UNIT_DIR=${2:?}; shift 2;; --profile) PROFILE=${2:?}; shift 2;; --out) OUT=${2:?}; shift 2;;
   --lab-adbkey) ADBKEYS+=("${2:?}"); shift 2;; --slot) SLOT=${2:?}; shift 2;;
   --gsi-img) GSI_IMG=${2:?}; shift 2;; --gsi-zip) GSI_ZIP=${2:?}; shift 2;;
-  --posrelay-dir) POSRELAY=${2:?}; shift 2;; --app) APP=${2:?}; shift 2;;
+  --posrelay-dir) POSRELAY=${2:?}; shift 2;; --app) APP=${2:?}; shift 2;; --button) BUTTON=${2:?}; shift 2;;
   --init-boot) IB_ARGS+=(--init-boot "${2:?}"); shift 2;;
   --allow-cross-build-init-boot) IB_ARGS+=(--allow-cross-build-init-boot); shift;;
   --ui-workarounds) UIWA=1; shift;;
@@ -212,7 +217,7 @@ expect app_apk "$APP" 09a407e0b1246fa7e6908b8f20695e6369426f5a5335f698d432a04124
 for f in "$OEM_POS_DIR/bin/xc-posild" "$OEM_POS_DIR/lib/lib-xc-libposil.so" "$OEM_POS_DIR/lib/lib-xc-posil.so" \
          "$SEPOL/compat_file_contexts" "$SEPOL/compat_service_contexts" "$SEPOL/mtk_gsi_compat.cil"; do
   [ -f "$f" ] || die "missing input $f"; rec "$(basename "$f")" "$f"; done
-for f in sepolicy/seapp_contexts xc-posild.rc clip_frontdisplay.rc default-permissions-com.clip.postest.xml clip_renderengine.rc overlay-config-navbar.xml clip_ui_workarounds.rc clip_ui_workarounds.sh sepolicy/factory_pos_extras.cil lab_adb.rc sepolicy/lab_debug.cil; do
+for f in sepolicy/seapp_contexts xc-posild.rc clip_frontdisplay.rc default-permissions-com.clip.postest.xml clip_renderengine.rc clip_button.rc clip_button.sh overlay-config-navbar.xml clip_ui_workarounds.rc clip_ui_workarounds.sh sepolicy/factory_pos_extras.cil lab_adb.rc sepolicy/lab_debug.cil; do
   rec "factory/config/$f" "$HERE/config/$f"; done
 rec build_gsi_system.sh "$HERE/lib/build_gsi_system.sh"
 [ -z "$LOGO" ] || [ "$LOGO" = stock ] || rec logo_png "$LOGO"
@@ -225,6 +230,16 @@ grep -qx 'com.clip.postest' "$POSRELAY/etc/posrelay.allow" || die "posrelay.allo
 file "$OEM_POS_DIR/bin/xc-posild" "$OEM_POS_DIR/lib/"*.so | grep -c 'ELF 32-bit LSB.*ARM' | grep -qx 3 || die "posild prebuilts are not the 32-bit ARM ELF files"
 file "$POSRELAY/out/posrelay" | grep -q 'ELF 64-bit LSB.*ARM aarch64' || die "posrelay is not an aarch64 ELF"
 aapt dump badging "$APP" 2>/dev/null | grep -q "^package: name='com.clip.postest'" || die "$APP is not com.clip.postest"
+# ---- the Side button app (K54): always installed; its service is turned on by clip_button.rc/.sh
+[ -f "$BUTTON" ] || die "the Side button app is not built: $BUTTON (run setup/build_sources.sh, or ./kit setup)"
+rec button_apk "$BUTTON"
+aapt dump badging "$BUTTON" 2>/dev/null | grep -q "^package: name='com.clip.button'" || die "$BUTTON is not com.clip.button"
+aapt dump xmltree "$BUTTON" AndroidManifest.xml 2>/dev/null | grep -q 'ButtonService' || die "$BUTTON declares no ButtonService"
+apksigner verify --min-sdk-version 30 "$BUTTON" >/dev/null 2>"$WORK/apksigner_button.err" \
+  || die "apksigner verify failed for $BUTTON: $(grep -v WARNING "$WORK/apksigner_button.err" | tail -2)"
+grep -q '^SVC=com.clip.button/com.clip.button.ButtonService$' "$HERE/config/clip_button.sh" || die "clip_button.sh does not name the app's service"
+for p in /system/app/ClipButton /system/etc/init/clip_button.rc /system/etc/clip_button.sh; do
+  debugfs -R "stat $p" "$GSI" 2>&1 | grep -q 'File not found' || die "the GSI already has $p"; done
 
 # ---- app signing certificate -> seinfo "posclient" (plat_mac_permissions.xml <signer>)
 # libselinux requires a specific seinfo for any seapp name= rule; the seinfo comes from a <signer>
@@ -380,6 +395,7 @@ fi
 xmllint --noout "$S/default-permissions-com.clip.postest.xml"
 cp "$HERE/config/clip_renderengine.rc" "$S/clip_renderengine.rc"
 cp "$HERE/config/clip_frontdisplay.rc" "$S/clip_frontdisplay.rc"
+cp "$HERE/config/clip_button.rc" "$HERE/config/clip_button.sh" "$S/"
 debugfs -R 'cat /system/product/etc/build.prop' "$GSI" >/dev/null 2>&1 || die "GSI lacks /system/product/etc/build.prop"
 if [ "$UIWA" = 1 ]; then
   cp "$HERE/config/overlay-config-navbar.xml" "$S/overlay-config.xml"; xmllint --noout "$S/overlay-config.xml"
@@ -414,7 +430,11 @@ BUILD_ARGS=(--src "$GSI" --out "$OUT/system" --name system --no-default
   "${APN_ARGS[@]}"
   --set-prop "/system/product/etc/build.prop:debug.renderengine.backend=skiaglthreaded"
   --extra-file "$S/clip_renderengine.rc:/system/etc/init/clip_renderengine.rc:0644:0:0:u:object_r:system_file:s0"
-  --extra-file "$S/clip_frontdisplay.rc:/system/etc/init/clip_frontdisplay.rc:0644:0:0:u:object_r:system_file:s0")
+  --extra-file "$S/clip_frontdisplay.rc:/system/etc/init/clip_frontdisplay.rc:0644:0:0:u:object_r:system_file:s0"
+  --mkdir "/system/app/ClipButton:0755:0:0:u:object_r:system_file:s0"
+  --extra-file "$BUTTON:/system/app/ClipButton/ClipButton.apk:0644:0:0:u:object_r:system_file:s0"
+  --extra-file "$S/clip_button.rc:/system/etc/init/clip_button.rc:0644:0:0:u:object_r:system_file:s0"
+  --extra-file "$S/clip_button.sh:/system/etc/clip_button.sh:0644:0:0:u:object_r:system_file:s0")
 BUILD_ARGS+=("${FIX_ARGS[@]}")   # IMS feature (K49), --corner-padding (K50)
 if [ "$UIWA" = 1 ]; then   # ---- UI WORKAROUNDS (superseded stopgaps; only with --ui-workarounds)
   BUILD_ARGS+=(
@@ -514,6 +534,12 @@ chk_file() {  # path mode uid gid label
   chk_file /system/etc/selinux/plat_seapp_contexts 0644 0 0 u:object_r:seapp_contexts_file:s0
   chk_file /system/etc/init/clip_renderengine.rc 0644 0 0 u:object_r:system_file:s0
   chk_file /system/etc/init/clip_frontdisplay.rc 0644 0 0 u:object_r:system_file:s0
+  chk_file /system/app/ClipButton/ClipButton.apk 0644 0 0 u:object_r:system_file:s0
+  debugfs -R 'cat /system/app/ClipButton/ClipButton.apk' "$SYSIMG" 2>/dev/null | cmp -s - "$BUTTON" || die "ClipButton.apk in the image differs from $BUTTON"
+  chk_file /system/etc/init/clip_button.rc 0644 0 0 u:object_r:system_file:s0
+  chk_file /system/etc/clip_button.sh 0644 0 0 u:object_r:system_file:s0
+  debugfs -R 'cat /system/etc/clip_button.sh' "$SYSIMG" 2>/dev/null | cmp -s - "$S/clip_button.sh" || die "clip_button.sh in the image differs from the staged one"
+  echo "  ok side button: com.clip.button in /system/app/ClipButton, service turned on at the first boot (clip_button.rc)"
   debugfs -R 'cat /system/product/etc/build.prop' "$SYSIMG" 2>/dev/null | grep -qx 'debug.renderengine.backend=skiaglthreaded' \
     && echo "  ok /system/product/etc/build.prop debug.renderengine.backend=skiaglthreaded (overrides vendor skiagl)" \
     || die "product build.prop lacks debug.renderengine.backend=skiaglthreaded"
@@ -722,6 +748,7 @@ M=$ART/artifacts.manifest
   echo "# gsi_build_type       $GSI_TYPE (ro.build.id=$GSI_ID, security_patch=$GSI_SPL, source ro.debuggable=$GSI_DEBUGGABLE)"
   [ "$PROFILE" = lab ] && echo "# lab_overlay          /system/build.prop ro.debuggable 0->1 (ro.build.type stays $GSI_TYPE, ro.secure=1, ro.adb.secure=1); /system/xbin/su 04750 0:2000 su_exec; /system/etc/init/lab_adb.rc + /system/etc/lab/adb_keys; lab_debug.cil appended to mapping/202404.compat.cil"
   echo "# renderengine_fix     debug.renderengine.backend=skiaglthreaded in /system/product/etc/build.prop (product loads after vendor/build.prop, which sets skiagl) + fallback /system/etc/init/clip_renderengine.rc (on early-init setprop)"
+  echo "# side_button          /system/app/ClipButton/ClipButton.apk (com.clip.button) sha256=$(sha "$BUTTON"); /system/etc/init/clip_button.rc + /system/etc/clip_button.sh turn its accessibility service on once per userdata (uid shell, u:r:shell:s0)"
   if [ "$UIWA" = 1 ]; then
     echo "# ui_workarounds       SUPERSEDED SurfaceFlinger-crash stopgaps, installed because of --ui-workarounds:"
     echo "#                        /system/product/overlay/config/config.xml: navbar threebutton enabled + gestural disabled, both immutable"
@@ -738,7 +765,7 @@ M=$ART/artifacts.manifest
   echo "# Preconditions (flasher): full unit backup taken; seccfg lock_state=3 AND seccfg+0x10=0 (never via"
   echo "#   'mtkp da seccfg unlock'); the factory never writes seccfg/lk/preloader."
   echo "# After writing: erase/format userdata AND metadata (fresh first boot: APN DB from apns-conf.xml,"
-  echo "#   default-permission grants for com.clip.postest, no stale VAB snapshot state in /metadata/ota)."
+  echo "#   default-permission grants for com.clip.postest, the side button service turned on, no stale VAB snapshot state in /metadata/ota)."
   echo "# super.img is the used PREFIX of super: write its bytes to super offset 0 and leave the rest of the"
   echo "#   partition as it is (nothing references it). super.sparse.img = the same bytes, Android sparse format."
   echo "#"

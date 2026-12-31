@@ -233,7 +233,7 @@ for d in untrusted_app untrusted_app_32 untrusted_app_30 untrusted_app_29 untrus
   acc denied "$ua" u:r:xc-posild:s0 unix_stream_socket connectto
 done
 acc denied  u:r:system_app:s0 u:r:posrelay:s0 unix_stream_socket connectto
-# clip_ui_workarounds.rc: init starts /system/bin/sh as u:r:shell:s0, which runs `settings put global`
+# clip_button.rc (always, K54) and clip_ui_workarounds.rc: init starts /system/bin/sh as u:r:shell:s0, which runs `settings put`
 acc allowed u:r:init:s0 u:r:shell:s0 process transition
 acc allowed u:r:shell:s0 u:object_r:shell_exec:s0 file entrypoint
 acc allowed u:r:shell:s0 u:object_r:system_file:s0 file read,open,execute,getattr

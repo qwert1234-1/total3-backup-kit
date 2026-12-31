@@ -77,6 +77,7 @@ applies a small debug overlay to this same `user` GSI (see section 6).
 | posrelay | `sources/posrelay/` (repo): `out/posrelay` built by setup, plus `etc/posrelay.rc`, `etc/posrelay.allow`, `sepolicy/{202404.compat.cil,file_contexts,seapp_contexts}` | posrelay `c877568c…a086`, compat `e6aaea2a…eb4a`, rc `f25748fc…65f`, allow `c064c07d…965f` |
 | POS daemon (OEM, 32-bit ARM) | **the unit's own stock system image**: `extract_unit_parts.sh` copies `/system/bin/xc-posild` and `/system/lib/{lib-xc-libposil.so,lib-xc-posil.so}` out of the backup's `system_<slot>`, only if that image verified against the unit's vbmeta | recorded in `unit/oem/SHA256SUMS` and `artifacts/inputs.tsv` |
 | POS Test app | `sources/app/out/app.apk`, built and signed by setup (`--app` overrides) | the reviewed v2 `09a407e0…a999`; any other build is logged as a NOTE |
+| Side button app | `sources/button/out/button.apk`, built and signed by setup (`--button` overrides); always installed (K54) | none pinned: its sha256 is recorded in `inputs.tsv` |
 | unit backup | any directory in the `../BACKUP_FORMAT.md` format (`./kit backup` writes one) | - |
 
 A different sha256 is logged as a NOTE in `build.log` and every input sha256 is recorded in
@@ -99,6 +100,7 @@ Only with `--microg` (fetched by `setup/fetch.py --microg` into `$TOTAL3_CACHE/m
 | `su` (lab profile; built every lab run by `lib/build_su.sh`) | **Android NDK r27c** (27.2.12479018) in `$TOTAL3_CACHE/android-ndk-r27c`, fetched by setup (override `NDK=`). Source: `third_party/su/su.cpp`, unmodified AOSP `system/extras/su/su.cpp` (android15-qpr2-release, sha256 `f82a9b9a…07d8`); output is byte-reproducible. |
 | posrelay | NDK r27c (`sources/posrelay/build.sh`, run by `setup/build_sources.sh`; byte-reproducible: `8cd54bdc…`; before K44 `c877568c…`). Not rebuilt by the factory. |
 | app v2 | JDK 17+ (`java-runtime-common` / `jdk17-openjdk`; Debian `openjdk-17-jdk`), Android SDK `android-30` platform + build-tools 37.0.0 (fetched by setup), signed with this machine's key (`sources/app/build.sh`, run by `setup/build_sources.sh`). Not rebuilt by the factory. |
+| Side button app | the same JDK, SDK and key as app v2 (`sources/button/build.sh`, run by `setup/build_sources.sh`, which rebuilds it when a source file is newer). Not rebuilt by the factory. |
 | tests of `su` on the host | `qemu-user` (`qemu-aarch64`), optional |
 
 ## 6. Profiles
@@ -107,6 +109,10 @@ Only with `--microg` (fetched by `setup/fetch.py --microg` into `$TOTAL3_CACHE/m
   default permissions + APN fix + front-display control for the app (`/sys/class/sublcm/{screen_on,brightness}`
   labelled `sysfs_sublcm_ctl`, writable only by `pos_client_app`; `clip_frontdisplay.rc` chmods them 0666).
   No root, adb disabled by default (stock `user` behaviour).
+- **Side button (both profiles, always, K54):** `/system/app/ClipButton/ClipButton.apk` (`com.clip.button`, an
+  ordinary app in the `untrusted_app` domain, not in `posrelay.allow`) + `/system/etc/init/clip_button.rc` +
+  `/system/etc/clip_button.sh`: a oneshot service as uid shell in `u:r:shell:s0` that adds the app's accessibility
+  service to the secure settings once per userdata. No SELinux rules change.
 - **RenderEngine fix (both profiles, always):** the vendor `build.prop` forces
   `debug.renderengine.backend=skiagl`, under which the GSI's SurfaceFlinger crashes on screen captures.
   `/system/product/etc/build.prop` sets `skiaglthreaded` (product props load after vendor props and

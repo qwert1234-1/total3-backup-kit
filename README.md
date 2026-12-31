@@ -36,6 +36,7 @@ git clone <this repo> total3-backup-kit && cd total3-backup-kit
 ./provision.sh build --unit $U --profile lab --carrier ~/clip_units/$U/carrier.json [--logo my.png --logo-bg '#000000'] [--microg]
 #   --carrier is required: there is no default carrier (K37)
 #   --microg (optional; first: python3 setup/fetch.py --microg) adds microG + Aurora Store: docs/MICROG.md
+#   every image carries the Side button app, with its service on from the first boot: docs/SIDE_BUTTON.md
 ./provision.sh flash --unit $U --profile lab --dry-run      # read the plan, then without --dry-run
 ./provision.sh verify --unit $U
 ```

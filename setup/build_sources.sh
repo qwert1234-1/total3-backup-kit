@@ -2,6 +2,7 @@
 # build_sources.sh: build what the image puts in /system from this repo's own sources:
 #   posrelay (sources/posrelay, Android NDK)  -> sources/posrelay/out/posrelay
 #   the POS Test app (sources/app, SDK + JDK) -> sources/app/out/app.apk, signed with this machine's key
+#   the Side button app (sources/button)      -> sources/button/out/button.apk, signed with the same key
 # (su is built by the factory itself on every lab build, also with the NDK.)
 #   setup/build_sources.sh [--app-keystore FILE] [--force]
 # --app-keystore: sign with an existing key (storepass/keypass 'android', alias 'debug'), e.g. the key
@@ -36,3 +37,12 @@ if [ "$FORCE" = 1 ] || [ ! -f "$REPO/sources/app/out/app.apk" ]; then
     || { tail -20 "$TOTAL3_CACHE/app-build.log"; echo "app build failed" >&2; exit 1; }
 fi
 log "app: $(sha256sum "$REPO/sources/app/out/app.apk" | cut -c1-16)…, signer $(apksigner verify --print-certs "$REPO/sources/app/out/app.apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: \(.\{16\}\).*/\1…/p' | head -1)"
+
+B=$REPO/sources/button
+if [ "$FORCE" = 1 ] || [ ! -f "$B/out/button.apk" ] \
+   || [ -n "$(find "$B" -path "$B/out" -prune -o -type f -newer "$B/out/button.apk" -print | head -1)" ]; then
+  log "Side button app, key $TOTAL3_APP_KEYSTORE"
+  bash "$B/build.sh" >"$TOTAL3_CACHE/button-build.log" 2>&1 \
+    || { tail -20 "$TOTAL3_CACHE/button-build.log"; echo "side button app build failed" >&2; exit 1; }
+fi
+log "side button app: $(sha256sum "$B/out/button.apk" | cut -c1-16)…"

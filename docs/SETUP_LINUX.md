@@ -77,8 +77,8 @@ download and **7 GB** on disk. Every file is checked against the sha256 pinned i
 | SELinux userspace 3.8.1 (libsepol, libselinux, secilc), setools 4.6.0 | github.com/SELinuxProject | the policy check: the same CIL compiler Android's init runs |
 
 Then it builds the SELinux tools (`setup/build_selinux.sh`), creates an adb key if the machine has none
-(`~/.android/adbkey`: lab images trust its `.pub`), builds posrelay and the POS app from `sources/`
-(`setup/build_sources.sh`; the app is signed with **this machine's own key**, created on first use at
+(`~/.android/adbkey`: lab images trust its `.pub`), builds posrelay, the POS app and the Side button app from `sources/`
+(`setup/build_sources.sh`; the apps are signed with **this machine's own key**, created on first use at
 `~/.config/total3/app-signing.keystore`, never in git), and runs `setup/check_flasher.sh`, which must end
 with `flasher check OK`. Steps already done are skipped, so re-running `./kit setup` is cheap.
 

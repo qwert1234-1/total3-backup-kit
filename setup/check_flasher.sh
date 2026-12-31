@@ -37,6 +37,7 @@ done
 echo "==> flasher: built from this repo (setup/build_sources.sh)"
 [ -f "$REPO/sources/posrelay/out/posrelay" ] && row "OK  " "posrelay" "sources/posrelay/out/posrelay" || row FAIL "posrelay" "not built"
 [ -f "$REPO/sources/app/out/app.apk" ] && row "OK  " "POS Test app" "sources/app/out/app.apk" || row FAIL "POS Test app" "not built"
+[ -f "$REPO/sources/button/out/button.apk" ] && row "OK  " "Side button app" "sources/button/out/button.apk" || row FAIL "Side button app" "not built (setup/build_sources.sh)"
 [ -f "$TOTAL3_APP_KEYSTORE" ] && row "OK  " "app signing key (this machine)" "$TOTAL3_APP_KEYSTORE" || row FAIL "app signing key" "missing"
 [ -f "$HOME/.android/adbkey.pub" ] && row "OK  " "adb public key (lab images trust it)" "$HOME/.android/adbkey.pub" \
   || row FAIL "adb public key" "missing: run 'adb keygen ~/.android/adbkey' (or ./kit setup)"

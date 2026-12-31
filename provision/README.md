@@ -123,6 +123,12 @@ session first compares seccfg with this unit's unlocked state (known from `ident
 the unit is locked. Preview: `~/clip_units/<id>/work/logo/logo_preview.png`. A later `flash` of a build made with
 another `--logo` writes that build's logo back; the stage warns about it.
 
+## The side button app (always)
+
+Every build puts the Side button app (`com.clip.button`, `sources/button/`) in `/system/app/ClipButton`, and a boot
+script turns its accessibility service on once, at the first boot on fresh data (K54). A machine set up before
+2026-12-30 must build the app once: `setup/build_sources.sh`. Details: repo `docs/SIDE_BUTTON.md`.
+
 ## microG and Aurora Store (optional)
 
 ```sh

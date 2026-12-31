@@ -214,7 +214,9 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 
 | Time | Step | Result |
 |---|---|---|
-| - | `provision.sh logo --logo PNG\|stock [--logo-bg C]` added (K48): only `logo_a`/`logo_b`, no image build. Checked that `identify` data gives the unlocked seccfg hash for the three units on the lab box (read-only). | All flasher tests pass on the simulated device (35 unit, 26 end to end). The first unit's real `logo_a`/`logo_b` repack and pass the check offline. **Not run on a unit yet.** |
+| - | `provision.sh logo --logo PNG\|stock [--logo-bg C]` added (K48): only `logo_a`/`logo_b`, no image build. Checked that `identify` data gives the unlocked seccfg hash for the three units on the lab box (read-only). | All flasher tests pass on the simulated device (35 unit, 26 end to end). The first unit's real `logo_a`/`logo_b` repack and pass the check offline. |
+| 19:39 UTC | **First run of the `logo` stage on a unit** (`k1352-dcebcbf474c1fc3d`, lab box). | The user: "it worked". |
+| ~20:03 UTC | YouTube Kids "stuck on installing" in Aurora Store on that unit (read-only look over adb). | Android has no install session and the app is not installed; Aurora's own record still says `INSTALLING` (download started 13:41 local; the unit was powered off from its menu at 13:45), and its downloaded files are gone. Why the first install did not finish is not known: the logs from then are lost. |
 
 ## 2026-12-24: the physical side button
 
@@ -238,11 +240,19 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~13:40 | Loop diagnosed. Java stacks (signal 3) show `SystemPropPoker`; the disassembled SettingsLib shows the cycle: the logger-size row broadcasts its value on every refresh, `onLogdSizeSettingUpdate` finds `logd.logpersistd.enable` != `true`, writes the option off and pokes every service, and the poke refreshes the screen. The `avc: denied { call }` lines are only services refusing the poke. Fresh start of Settings, 2 runs of 20 s each: property unset 39–40 % of a core, set live as root 0 %. | stacks, dexdump, `/proc` CPU ticks | K52 |
 | ~14:12 | Partial reflash of a build that sets the property at boot (3/3 operations verified, `verify` OK). From a clean boot, 2 runs: 0 % with Developer options open and 0 % on the home screen; no crash. | flash log, `/proc` CPU ticks | K52 proven |
 
+## 2026-12-30: the side button app in every image
+
+| Time | Step | Result |
+|---|---|---|
+| - | Questions answered from the docs (no device contact): microG needs a `--microg` build and a full flash; `provision.sh logo`; the front panel text. Found: Pillow's built-in font has no accented letters ("María" draws a box); `front_logo.py make --font FILE` with a font that has them works (checked on the Mac with Arial Bold). The lab box had no such font installed. | Preview images only. |
+| - | **The Side button app made part of every image (K54):** `build_artifacts.sh` installs `/system/app/ClipButton/ClipButton.apk`, `clip_button.rc` and `clip_button.sh` (new, `provision/factory/config/`), checks them in the image and names them in the manifest; `--button APK` overrides the file. `setup/build_sources.sh` builds the app, `setup/check_flasher.sh` lists it. Docs updated. | Written on the Mac. Checked there: `bash -n` on the four scripts; `clip_button.sh` run under sh, dash and bash against a fake `settings` (fresh data, second boot after the user turned it off, another service already on, settings not answering): all as intended. **The factory does not run on the Mac: no image built, nothing booted.** Before the commit both offline suites were run on the Mac (a throwaway Python environment, the pinned mtkclient built into `build/`): kit 14 + 6 + 15 OK, flasher 35 (7 skipped) + 26 OK. They use a stand-in for the factory and do not reach these files. |
+
 ## Next
 
 - Install the "DANIELA" front logo on a lab unit (needs the user's confirmation), reboot, look at the panel; then update `docs/FRONT_LOGO.md`.
 
 - Unit `e47c…`: find the cause of the USB drops, then resume the same flash (7/96 done).
+- **Side button in the image (K54):** on the lab box run `setup/build_sources.sh`, then a lab build: it must end without `ERROR` and print `ok side button`. Then a flash (needs the user's confirmation), and on the unit: the service is listed in `enabled_accessibility_services`, a short press opens the volume control, and it stays off after being turned off and a reboot.
 - **microG:** build the full image with `--microg` where this unit's backup and `carrier.json` are, then a full flash with wipe (needs the user's confirmation); then the checks in `docs/MICROG.md`.
 - The Arch container (`setup/container/`) does not build on an Apple-silicon Mac with OrbStack: pacman's sandbox fails under emulation (`error restricting syscalls via seccomp: 22`).
 

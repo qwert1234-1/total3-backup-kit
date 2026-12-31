@@ -124,7 +124,9 @@ grep '"status": "decided"' ~/clip_units/$U/carrier.json   # must print that line
   folder gets a `NOTE: --carrier … is not this unit's own …` line: stop and check.
 - What it puts together: the official AOSP 15 GSI (from the cache), this unit's own stock vendor/product/
   system_ext/dlkm partitions and its OEM POS daemon (both from its backup, checked against its own signed
-  vbmeta), posrelay and the POS app (built by setup), and our policy and config files.
+  vbmeta), posrelay, the POS app and the Side button app (built by setup), and our policy and config files.
+  If it stops with `the Side button app is not built`, run `setup/build_sources.sh` once (a machine set up before
+  2026-12-30) and build again.
 - The lab image pre-authorises this machine's adb key (`~/.android/adbkey.pub`), so adb works after the flash.
   **A lab image gives root to anyone with adb: a lab unit never leaves the lab.**
 - [ ] It ends without `ERROR`.
@@ -166,6 +168,8 @@ grep '"status": "decided"' ~/clip_units/$U/carrier.json   # must print that line
 - [ ] **E1** `./provision.sh verify --unit $U` (over adb, 1–3 min): boot completed, Enforcing, slot, POS
       daemons (xc-posild + posrelay), mobile data, SELinux denials summary.
 - [ ] **E2** In the POS Test app: print, chip, swipe, tap, front display.
+- [ ] **E2b** Side button: with the screen on, a short press opens the volume control (`SIDE_BUTTON.md`; not yet
+      seen on a unit as of 2026-12-30: if nothing happens, note it in the timeline with `adb logcat -d -s clip_button SideButton`).
 - [ ] **E3 No mobile data?** First check the build: `build.log` must show this unit's APN (Part C). An image
       built before K37 (without `--carrier`, like unit 2's first image) or from the wrong `carrier.json`
       has no APN for the SIM. The fix is to rebuild with this unit's `carrier.json` and flash again. As a
