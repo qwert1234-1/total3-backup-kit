@@ -1323,7 +1323,7 @@ CLEAN_CHECKLIST = """Manual checklist (clean profile; no adb):
   [ ] Boots by itself: orange 5 s notice, no key press, boot animation, home/setup screen in < 2 min
   [ ] Settings > About: Android 15; no 'device corrupt' / dm-verity screen at any boot
   [ ] SIM registers; mobile data works (the APN of the unit's carrier.json preset)
-  [ ] Wi-Fi and Bluetooth turn on
+  [ ] Wi-Fi and Bluetooth turn on; a Bluetooth headset connects and plays sound
   [ ] Both cameras open
   [ ] Front customer display shows the app's test pattern; sub-touch responds
   [ ] POS app: printer prints a receipt; chip (ICC) reads ATR; swipe (MSR, masked); tap (PICC) reads

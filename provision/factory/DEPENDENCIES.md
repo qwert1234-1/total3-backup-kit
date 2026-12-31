@@ -113,6 +113,11 @@ Only with `--microg` (fetched by `setup/fetch.py --microg` into `$TOTAL3_CACHE/m
   ordinary app in the `untrusted_app` domain, not in `posrelay.allow`) + `/system/etc/init/clip_button.rc` +
   `/system/etc/clip_button.sh`: a oneshot service as uid shell in `u:r:shell:s0` that adds the app's accessibility
   service to the secure settings once per userdata. No SELinux rules change.
+- **Bluetooth profiles (both profiles, always, K55):** `/system/product/etc/build.prop` sets
+  `bluetooth.profile.<name>.enabled=true` for `a2dp.source`, `avrcp.target`, `hfp.ag`, `hid.host`, `hid.device`,
+  `gatt`, `bas.client`, `opp`, `pan.nap`, `pan.panu`, `pbap.server`, `map.server`. The GSI sets none of them and
+  the vendor only `sap.server=false`; without them only GATT and hearing aid start, and a headset pairs but
+  never connects. LE Audio stays off.
 - **RenderEngine fix (both profiles, always):** the vendor `build.prop` forces
   `debug.renderengine.backend=skiagl`, under which the GSI's SurfaceFlinger crashes on screen captures.
   `/system/product/etc/build.prop` sets `skiaglthreaded` (product props load after vendor props and

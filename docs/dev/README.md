@@ -86,7 +86,7 @@ the root shell's binder calls (both **[pending]**). It is not flashed yet.
 | Front display, power and brightness | `/sys/class/sublcm/{screen_on,brightness}` | root writes verified on the OEM firmware (June); on AOSP **[U]**; app access **[pending]** (EACCES on `04668a34`) |
 | Cameras (2) | Android Camera2 | present and enumerated **[V]**; capture from the app not separately confirmed **[U]** |
 | SIM mobile data | Android telephony; APN baked into the image | **[V]** |
-| Wi-Fi, Bluetooth | Android APIs | present **[V]**; not exercised by POS Test |
+| Wi-Fi, Bluetooth | Android APIs | present **[V]**; Bluetooth headset audio works with the K55 properties **[V]**; not exercised by POS Test |
 | Touch, main display | Android | **[V]** |
 | PIN pad, PED, keys, PIN entry | POSIL 63, 86, 128–157, 241, 65528–65535 | blocked on clean images; open on lab images (K44), **untested** |
 | Beeper, LEDs (`SYS_SET_PARAM` tags) | POSIL 18 | **[RE]** value formats unknown; not on the app's allowlist; do not use |

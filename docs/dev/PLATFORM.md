@@ -54,7 +54,10 @@ Consequences for apps:
 
 ## 5. Wi-Fi and Bluetooth
 
-Present on the GSI with the OEM vendor **[V]**; not exercised end to end by this project **[U]**.
+Present on the GSI with the OEM vendor **[V]**. Bluetooth audio to a headset (A2DP, AAC) works on a lab
+unit once the profile properties are set **[V]** (K55: images built before that change start only GATT and
+hearing aid, so a headset pairs but never connects). Calls over a headset, HID, file transfer, PAN and
+Wi-Fi are not exercised end to end **[U]**; LE Audio is off.
 POS Test does not use them. Standard `WifiManager`, `BluetoothManager` APIs and their runtime
 permissions apply.
 

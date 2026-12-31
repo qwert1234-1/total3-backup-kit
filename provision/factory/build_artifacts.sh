@@ -60,7 +60,8 @@
 # Always installed (both profiles): the RenderEngine fix, debug.renderengine.backend=skiaglthreaded in
 #   /system/product/etc/build.prop (overrides the vendor's skiagl) + /system/etc/init/clip_renderengine.rc;
 #   the Side button app + /system/etc/init/clip_button.rc + /system/etc/clip_button.sh, which turn its
-#   accessibility service on once, at the first boot on fresh data (K54)
+#   accessibility service on once, at the first boot on fresh data (K54);
+#   the Bluetooth profile properties (bluetooth.profile.*.enabled=true in /system/product/etc/build.prop, K55)
 #
 # Outputs: DIR/artifacts/ (flashable files + artifacts.manifest + artifacts.json + SHA256SUMS; the
 #          flashable files, SHA256SUMS, artifacts.json and artifacts.manifest are also hard-linked
@@ -394,6 +395,11 @@ if [ -n "$CORNER_PAD" ]; then
 fi
 xmllint --noout "$S/default-permissions-com.clip.postest.xml"
 cp "$HERE/config/clip_renderengine.rc" "$S/clip_renderengine.rc"
+# Bluetooth profiles (K55). Android 13+ starts a profile only if bluetooth.profile.<name>.enabled is true; the
+# AOSP GSI sets none and the vendor sets only sap.server=false, so without these only GATT and hearing aid
+# run: a headset pairs but never connects. LE Audio is left off (not tried on this hardware).
+BT_PROFILES="a2dp.source avrcp.target hfp.ag hid.host hid.device gatt bas.client opp pan.nap pan.panu pbap.server map.server"
+BT_ARGS=(); for bp in $BT_PROFILES; do BT_ARGS+=(--set-prop "/system/product/etc/build.prop:bluetooth.profile.$bp.enabled=true"); done
 cp "$HERE/config/clip_frontdisplay.rc" "$S/clip_frontdisplay.rc"
 cp "$HERE/config/clip_button.rc" "$HERE/config/clip_button.sh" "$S/"
 debugfs -R 'cat /system/product/etc/build.prop' "$GSI" >/dev/null 2>&1 || die "GSI lacks /system/product/etc/build.prop"
@@ -428,6 +434,7 @@ BUILD_ARGS=(--src "$GSI" --out "$OUT/system" --name system --no-default
   --mkdir "/system/etc/default-permissions:0755:0:0:u:object_r:system_file:s0"
   --extra-file "$S/default-permissions-com.clip.postest.xml:/system/etc/default-permissions/default-permissions-com.clip.postest.xml:0644:0:0:u:object_r:system_file:s0"
   "${APN_ARGS[@]}"
+  "${BT_ARGS[@]}"
   --set-prop "/system/product/etc/build.prop:debug.renderengine.backend=skiaglthreaded"
   --extra-file "$S/clip_renderengine.rc:/system/etc/init/clip_renderengine.rc:0644:0:0:u:object_r:system_file:s0"
   --extra-file "$S/clip_frontdisplay.rc:/system/etc/init/clip_frontdisplay.rc:0644:0:0:u:object_r:system_file:s0"
@@ -543,6 +550,11 @@ chk_file() {  # path mode uid gid label
   debugfs -R 'cat /system/product/etc/build.prop' "$SYSIMG" 2>/dev/null | grep -qx 'debug.renderengine.backend=skiaglthreaded' \
     && echo "  ok /system/product/etc/build.prop debug.renderengine.backend=skiaglthreaded (overrides vendor skiagl)" \
     || die "product build.prop lacks debug.renderengine.backend=skiaglthreaded"
+  debugfs -R 'cat /system/product/etc/build.prop' "$SYSIMG" 2>/dev/null >"$WORK/product_prop.chk"
+  for bp in $BT_PROFILES; do
+    grep -qx "bluetooth.profile.$bp.enabled=true" "$WORK/product_prop.chk" || die "product build.prop lacks bluetooth.profile.$bp.enabled=true (K55)"
+  done
+  echo "  ok Bluetooth profiles on in /system/product/etc/build.prop: $BT_PROFILES"
   if [ "$UIWA" = 1 ]; then
     chk_file /system/product/overlay/config/config.xml 0644 0 0 u:object_r:system_file:s0
     chk_file /system/etc/init/clip_ui_workarounds.rc 0644 0 0 u:object_r:system_file:s0
@@ -748,6 +760,7 @@ M=$ART/artifacts.manifest
   echo "# gsi_build_type       $GSI_TYPE (ro.build.id=$GSI_ID, security_patch=$GSI_SPL, source ro.debuggable=$GSI_DEBUGGABLE)"
   [ "$PROFILE" = lab ] && echo "# lab_overlay          /system/build.prop ro.debuggable 0->1 (ro.build.type stays $GSI_TYPE, ro.secure=1, ro.adb.secure=1); /system/xbin/su 04750 0:2000 su_exec; /system/etc/init/lab_adb.rc + /system/etc/lab/adb_keys; lab_debug.cil appended to mapping/202404.compat.cil"
   echo "# renderengine_fix     debug.renderengine.backend=skiaglthreaded in /system/product/etc/build.prop (product loads after vendor/build.prop, which sets skiagl) + fallback /system/etc/init/clip_renderengine.rc (on early-init setprop)"
+  echo "# bluetooth_profiles   bluetooth.profile.<name>.enabled=true in /system/product/etc/build.prop for: $BT_PROFILES (K55; the GSI sets none, so headsets paired but never connected)"
   echo "# side_button          /system/app/ClipButton/ClipButton.apk (com.clip.button) sha256=$(sha "$BUTTON"); /system/etc/init/clip_button.rc + /system/etc/clip_button.sh turn its accessibility service on once per userdata (uid shell, u:r:shell:s0)"
   if [ "$UIWA" = 1 ]; then
     echo "# ui_workarounds       SUPERSEDED SurfaceFlinger-crash stopgaps, installed because of --ui-workarounds:"
